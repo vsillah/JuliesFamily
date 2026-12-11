@@ -10,8 +10,9 @@ import {
   Target,
   UsersRound,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { Link } from "wouter";
+import { getPaletteCssVariables, resolveKinfloPalette } from "@/lib/kinfloPaletteRegistry";
 // Real product screenshots captured from the fixture/demo routes. Route, viewport, and build provenance for every
 // file lives in attached_assets/kinflo-home-screens/manifest.json.
 // Hero photograph: an existing asset in this worktree.
@@ -43,9 +44,9 @@ const rise = "motion-safe:animate-in motion-safe:slide-in-from-bottom-3 motion-s
 const HEADER_REVEAL_EDGE_PX = 16;
 
 const focusRing =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--kinflo-accent)]";
 const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em]";
-const panel = "border border-slate-200 bg-white shadow-[0_18px_50px_-34px_rgba(15,23,42,0.42)]";
+const panel = "border border-[var(--kinflo-border)] bg-[var(--kinflo-surface)] shadow-[0_18px_50px_-34px_rgba(66,45,26,0.32)]";
 
 const featureLanes = [
   { icon: PanelTop, label: "Public experiences", title: "A front door for every audience", body: "Launch tenant sites, campaign pages, and targeted journeys from one content and brand system.", accent: "bg-sky-50 text-sky-700" },
@@ -111,6 +112,71 @@ const motionCss = `
 [data-kfh-motion="off"] .kfh-shot, [data-kfh-motion="off"] .kfh-shot img, [data-kfh-motion="off"] .kfh-cta, [data-kfh-motion="off"] .kfh-tilt, [data-kfh-motion="off"] .kfh-hero-frame, [data-kfh-motion="off"] .kfh-hero-photo-drift, [data-kfh-motion="off"] .kfh-hero-photo-image { transform: none !important; filter: none !important; }
 `;
 
+const paletteCss = `
+.kinflo-home-theme .bg-slate-50 { background-color: var(--kinflo-background); }
+.kinflo-home-theme .bg-white { background-color: var(--kinflo-surface); }
+.kinflo-home-theme .bg-slate-950 { background-color: var(--kinflo-contrast-background); }
+.kinflo-home-theme .bg-slate-100 { background-color: var(--kinflo-accent-soft); }
+.kinflo-home-theme .text-slate-950,
+.kinflo-home-theme .text-slate-900 { color: var(--kinflo-foreground); }
+.kinflo-home-theme .text-slate-700,
+.kinflo-home-theme .text-slate-600 { color: var(--kinflo-muted); }
+.kinflo-home-theme .text-slate-300,
+.kinflo-home-theme .text-slate-200 { color: var(--kinflo-contrast-muted); }
+.kinflo-home-theme .border-slate-200 { border-color: var(--kinflo-border); }
+.kinflo-home-theme .text-sky-700,
+.kinflo-home-theme .text-violet-700,
+.kinflo-home-theme .text-amber-700 { color: var(--kinflo-accent); }
+.kinflo-home-theme .text-emerald-700 { color: var(--kinflo-secondary); }
+.kinflo-home-theme .text-sky-300,
+.kinflo-home-theme .text-emerald-300 { color: var(--kinflo-contrast-accent); }
+.kinflo-home-theme .bg-sky-50,
+.kinflo-home-theme .bg-violet-50,
+.kinflo-home-theme .bg-amber-50 { background-color: var(--kinflo-accent-soft); }
+.kinflo-home-theme .bg-emerald-50 { background-color: color-mix(in srgb, var(--kinflo-accent-soft) 68%, var(--kinflo-secondary) 32%); }
+.kinflo-home-theme .text-sky-700,
+.kinflo-home-theme .text-violet-700,
+.kinflo-home-theme .text-amber-700 { color: var(--kinflo-accent-soft-foreground); }
+.kinflo-home-theme .text-emerald-700 { color: var(--kinflo-secondary); }
+.kinflo-home-theme .bg-sky-400 { background-color: var(--kinflo-contrast-accent); }
+.kinflo-home-theme .kfh-mark { --kfh-mark-deep: var(--kinflo-accent); --kfh-mark-light: var(--kinflo-contrast-accent); }
+
+.kfh-mark {
+  position: relative;
+  display: inline-flex;
+  isolation: isolate;
+  color: currentColor;
+  filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--kfh-mark-deep, #92400e) 34%, transparent));
+  transition: filter 260ms ease, transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.kfh-mark > svg { overflow: visible; }
+.kfh-mark:hover,
+.kfh-mark:focus-visible,
+.kfh-mark:focus-within {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--kfh-mark-light, #fbbf24) 68%, transparent)) drop-shadow(0 5px 9px color-mix(in srgb, var(--kfh-mark-deep, #92400e) 36%, transparent));
+  transform: translateY(-1px);
+}
+.kfh-mark .kfh-mark-glint {
+  opacity: 0;
+  stroke-dasharray: 2.5 28;
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kfh-mark .kfh-mark-glint { animation: kfh-mark-glint 5.8s ease-in-out infinite; }
+  @keyframes kfh-mark-glint {
+    0%, 18% { opacity: 0; stroke-dashoffset: 34; }
+    28% { opacity: 0.82; }
+    48%, 100% { opacity: 0; stroke-dashoffset: -34; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kfh-mark { transition: filter 180ms ease; }
+  .kfh-mark:hover,
+  .kfh-mark:focus-visible,
+  .kfh-mark:focus-within { transform: none; }
+}
+`;
+
 function motionDisabled() {
   if (typeof window === "undefined") return true;
   return new URLSearchParams(window.location.search).get("motion") === "off"
@@ -164,7 +230,7 @@ const productShots = {
 // A captured product screen in a plain window frame. The image swaps per breakpoint: 390px capture on phones,
 // 1024px on tablets and small laptops, 1440px above that. Aspect ratios are fixed per breakpoint so nothing shifts on load.
 function ProductShot({ shot, caption, href, cta, dark = false, compact = false, testId }: { shot: ProductShotSource; caption: string; href: string; cta: string; dark?: boolean; compact?: boolean; testId?: string }) {
-  return <figure className={`kfh-shot relative overflow-hidden ${dark ? "border border-slate-700/70 text-white shadow-[0_30px_80px_-38px_rgba(2,6,23,0.85)]" : panel}`} style={dark ? { backgroundColor: "#111b2f" } : undefined} data-testid={testId} data-route={shot.route}>
+  return <figure className={`kfh-shot relative overflow-hidden ${dark ? "border text-white shadow-[0_30px_80px_-38px_rgba(66,45,26,0.58)]" : panel}`} style={dark ? { backgroundColor: "var(--kinflo-contrast-surface)", borderColor: "var(--kinflo-contrast-border)" } : undefined} data-testid={testId} data-route={shot.route}>
     <span className="kfh-sweep pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 bg-sky-400" aria-hidden="true" />
     <div className={`flex items-center gap-3 border-b px-4 py-2.5 ${dark ? "border-white/10" : "border-slate-200 bg-slate-50"}`}><span className="flex shrink-0 gap-1.5" aria-hidden="true">{[0, 1, 2].map((dot) => <span key={dot} className={`h-2 w-2 rounded-full ${dark ? "bg-white/20" : "bg-slate-300"}`} />)}</span></div>
     <picture className="block overflow-hidden"><source media="(max-width: 639px)" srcSet={shot.mobile} /><source media="(max-width: 1279px)" srcSet={shot.tablet} /><img src={shot.desktop} alt={shot.alt} loading="eager" decoding="sync" className={compact ? "block aspect-[16/10] w-full object-cover object-top" : "block aspect-[39/56] w-full object-cover object-top sm:aspect-[4/3] xl:aspect-[16/10]"} /></picture>
@@ -173,16 +239,28 @@ function ProductShot({ shot, caption, href, cta, dark = false, compact = false, 
 }
 
 function KinfloMark({ className }: { className?: string }) {
+  const markId = useId().replace(/:/g, "");
+  const gradientId = `kinflo-mark-gradient-${markId}`;
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" className={className} aria-hidden="true">
-      <path d="M12 21.5V14" />
-      <path d="M12 14c0-5-7-4.5-7-9" />
-      <path d="M12 14V5" />
-      <path d="M12 14c0-5 7-4.5 7-9" />
-      <circle cx="5" cy="3.5" r="1.4" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="3.5" r="1.4" fill="currentColor" stroke="none" />
-      <circle cx="19" cy="3.5" r="1.4" fill="currentColor" stroke="none" />
-    </svg>
+    <span className={`kfh-mark ${className ?? ""}`} aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke={`url(#${gradientId})`} strokeWidth="1.75" strokeLinecap="round" className="h-full w-full">
+        <defs>
+          <linearGradient id={gradientId} x1="4" y1="21" x2="20" y2="3.5" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="var(--kfh-mark-deep, #92400e)" />
+            <stop offset="0.5" stopColor="var(--kfh-mark-light, #fbbf24)" />
+            <stop offset="1" stopColor="var(--kfh-mark-deep, #92400e)" />
+          </linearGradient>
+        </defs>
+        <path d="M12 21.5V14" />
+        <path d="M12 14c0-5-7-4.5-7-9" />
+        <path d="M12 14V5" />
+        <path d="M12 14c0-5 7-4.5 7-9" />
+        <path className="kfh-mark-glint" d="M12 21.5V14c0-5-7-4.5-7-9M12 14V5M12 14c0-5 7-4.5 7-9" stroke="var(--kfh-mark-light, #fbbf24)" strokeWidth="2.4" />
+        <circle cx="5" cy="3.5" r="1.4" fill="url(#${gradientId})" stroke="none" />
+        <circle cx="12" cy="3.5" r="1.4" fill="url(#${gradientId})" stroke="none" />
+        <circle cx="19" cy="3.5" r="1.4" fill="url(#${gradientId})" stroke="none" />
+      </svg>
+    </span>
   );
 }
 
@@ -325,6 +403,16 @@ export default function KinfloHome() {
   }, []);
   const tiltRef = useRef<HTMLDivElement>(null);
   const [motionOff] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("motion") === "off");
+  const palette = resolveKinfloPalette("kinflo-default");
+  const paletteVariables = {
+    ...getPaletteCssVariables(palette, "light"),
+    "--kinflo-contrast-background": palette.dark.background,
+    "--kinflo-contrast-foreground": palette.dark.foreground,
+    "--kinflo-contrast-surface": palette.dark.surface,
+    "--kinflo-contrast-border": palette.dark.border,
+    "--kinflo-contrast-accent": palette.dark.accent,
+    "--kinflo-contrast-muted": palette.dark.muted,
+  } as CSSProperties;
   // Hero depth: the screenshot leans a couple of degrees toward the pointer. CSS only applies it for fine pointers with motion allowed.
   const handleHeroPointer = (event: PointerEvent<HTMLElement>) => {
     const frame = tiltRef.current;
@@ -407,13 +495,13 @@ export default function KinfloHome() {
     tiltRef.current?.style.setProperty("--tilt-y", "0deg");
     tiltRef.current?.style.setProperty("--tilt-x", "0deg");
   };
-  return <main ref={mainRef} id="top" className="min-h-screen bg-slate-50 text-slate-900 antialiased" data-testid="kinflo-home" data-kfh-motion={motionOff ? "off" : undefined}>
-    <style>{motionCss}</style>
+  return <main ref={mainRef} id="top" className="kinflo-home-theme min-h-screen bg-[var(--kinflo-background)] text-[var(--kinflo-foreground)] antialiased" style={paletteVariables} data-kinflo-palette={palette.id} data-testid="kinflo-home" data-kfh-motion={motionOff ? "off" : undefined}>
+    <style>{motionCss}{paletteCss}</style>
     {/* Fixed overlay header. Transparent while the dark hero sits behind it. After a few px of scroll it slides out of
         view; when it is brought back (pointer at the top edge, or keyboard focus) it is compact with a near-opaque
         navy backdrop, so the light text keeps its contrast over the light sections further down. */}
-    <header ref={headerRef} onFocus={() => setHeaderFocus(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHeaderFocus(false); }} onClick={releaseHeaderFocus} className={`fixed inset-x-0 top-0 z-50 border-b motion-safe:transition-[transform,background-color,border-color,box-shadow] motion-safe:duration-300 motion-safe:ease-out ${scrolled ? "border-white/10 bg-[#0b1324]/90 backdrop-blur-md" : "border-transparent bg-transparent"} ${headerHidden ? "-translate-y-full" : scrolled ? "translate-y-0 shadow-[0_12px_32px_-20px_rgba(2,6,23,0.75)]" : "translate-y-0"}`} data-testid="kinflo-home-header" data-scrolled={scrolled ? "true" : "false"} data-hidden={headerHidden ? "true" : "false"}><div className={`mx-auto flex max-w-[1440px] items-center justify-between gap-5 px-5 motion-safe:transition-[padding] motion-safe:duration-300 sm:px-8 lg:px-10 ${scrolled ? "py-2.5" : "py-4"}`}><Link href="/" aria-label="KinFlo home" className={`inline-flex items-center gap-2.5 ${focusRing}`}><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-sky-300 ring-1 ring-inset ring-white/15"><KinfloMark className="h-5 w-5" /></span><span className="text-lg font-bold tracking-tight text-white">KinFlo</span></Link><nav aria-label="Primary" className="hidden items-center gap-7 text-sm font-medium text-slate-200 lg:flex"><a href="#platform-pulse" className={`transition-colors hover:text-white ${focusRing}`}>Platform</a><a href="#capabilities" className={`transition-colors hover:text-white ${focusRing}`}>Capabilities</a><a href="#tenant-sites" className={`transition-colors hover:text-white ${focusRing}`}>Tenants</a><a href="#request-trail" className={`transition-colors hover:text-white ${focusRing}`}>How it works</a></nav><div className="flex items-center gap-2"><Link href={PUBLIC_DEMO_PATH} className={`hidden px-3 py-2 text-sm font-medium text-slate-200 hover:text-white sm:inline-flex ${focusRing}`}>See a tenant site</Link><Link href={ADMIN_DEMO_PATH} className={`kfh-cta inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-slate-950 hover:bg-slate-100 ${focusRing}`}>Open admin demo <ArrowUpRight className="h-4 w-4" /></Link></div></div></header>
-    <section className="overflow-hidden text-white" style={{ backgroundColor: "#0b1324" }} data-testid="kinflo-home-hero" onPointerMove={handleHeroPointer} onPointerLeave={resetHeroPointer}><div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-12 px-5 pb-16 pt-[8.5rem] sm:px-8 sm:pb-20 sm:pt-[9.5rem] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-16 lg:px-10 lg:pb-24 lg:pt-[10.5rem]"><div className="max-w-2xl"><p className={`${eyebrow} text-sky-300 ${rise}`}>Public sites · CRM · analytics · experiments</p><h1 className={`mt-5 text-4xl font-bold leading-[1.05] tracking-[-0.04em] sm:text-6xl lg:text-[4.5rem] ${rise} motion-safe:delay-100`}>Every relationship has a <span className="text-sky-300">next move.</span></h1><p className={`mt-6 max-w-xl text-lg leading-relaxed text-slate-300 ${rise} motion-safe:delay-200`}>KinFlo gives every organization a public front door, a relationship CRM, and an operating picture that tells the team what to do next.</p><div className={`mt-8 flex flex-wrap gap-3 ${rise} motion-safe:delay-300`}><Link href={ADMIN_DEMO_PATH} style={{ backgroundColor: "#38bdf8", color: "#0b1324" }} className={`kfh-cta inline-flex h-12 items-center gap-2 rounded-lg px-5 text-sm font-bold hover:brightness-110 ${focusRing}`}>Explore the admin demo <ArrowRight className="h-4 w-4" /></Link><a href="#request-trail" className={`kfh-cta inline-flex h-12 items-center gap-2 rounded-lg border border-white/20 px-5 text-sm font-semibold text-white hover:border-white/50 hover:bg-white/5 ${focusRing}`}>See the workflow</a></div><div className={`mt-10 flex flex-wrap gap-x-6 gap-y-3 text-xs text-slate-300 ${rise} motion-safe:delay-500`}><span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Multi-tenant by design</span><span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Analytics you can act on</span><span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Follow-up that stays visible</span></div></div><div id="platform-pulse" className="kfh-hero-frame scroll-mt-28"><div ref={tiltRef} className="kfh-tilt relative sm:pb-16"><figure className="relative aspect-[4/5] overflow-hidden border border-white/10 shadow-[0_30px_80px_-38px_rgba(2,6,23,0.85)] sm:aspect-[16/11] lg:aspect-[5/4]" style={{ backgroundColor: "#111b2f" }} data-testid="kinflo-home-hero-photo"><div className="kfh-hero-photo-drift absolute inset-x-0 -inset-y-[6%]"><img src={heroPhoto} alt="People working together in a shared community workspace." loading="eager" decoding="async" className="kfh-hero-photo-image h-full w-full object-cover" /></div><div className="pointer-events-none absolute inset-0" aria-hidden="true" style={{ background: "linear-gradient(180deg, rgba(11,19,36,0.12) 0%, rgba(11,19,36,0.22) 45%, rgba(11,19,36,0.82) 100%), linear-gradient(90deg, rgba(11,19,36,0.38) 0%, rgba(11,19,36,0) 42%)" }} /></figure><div className="mt-4 sm:absolute sm:bottom-0 sm:left-[-1rem] sm:mt-0 sm:w-[60%] lg:left-[-2.5rem] lg:w-[58%]"><ProductShot shot={productShots.platformOverview} caption="Screenshot of the platform overview. Read-only fixture data; live connections stay behind the activation gate." href={ADMIN_DEMO_PATH} cta="Open this view" dark compact testId="kinflo-home-platform-pulse" /></div></div></div></div></section>
+    <header ref={headerRef} onFocus={() => setHeaderFocus(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHeaderFocus(false); }} onClick={releaseHeaderFocus} className={`fixed inset-x-0 top-0 z-50 border-b motion-safe:transition-[transform,background-color,border-color,box-shadow] motion-safe:duration-300 motion-safe:ease-out ${scrolled ? "border-[var(--kinflo-contrast-border)] bg-[var(--kinflo-contrast-background)]/90 backdrop-blur-md" : "border-transparent bg-transparent"} ${headerHidden ? "-translate-y-full" : scrolled ? "translate-y-0 shadow-[0_12px_32px_-20px_rgba(66,45,26,0.72)]" : "translate-y-0"}`} data-testid="kinflo-home-header" data-scrolled={scrolled ? "true" : "false"} data-hidden={headerHidden ? "true" : "false"}><div className={`mx-auto flex max-w-[1440px] items-center justify-between gap-5 px-5 motion-safe:transition-[padding] motion-safe:duration-300 sm:px-8 lg:px-10 ${scrolled ? "py-2.5" : "py-4"}`}><Link href="/" aria-label="KinFlo home" className={`inline-flex items-center gap-2.5 ${focusRing}`}><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-sky-300 ring-1 ring-inset ring-white/15"><KinfloMark className="h-5 w-5" /></span><span className="text-lg font-bold tracking-tight text-white">KinFlo</span></Link><nav aria-label="Primary" className="hidden items-center gap-7 text-sm font-medium text-slate-200 lg:flex"><a href="#platform-pulse" className={`transition-colors hover:text-white ${focusRing}`}>Platform</a><a href="#capabilities" className={`transition-colors hover:text-white ${focusRing}`}>Capabilities</a><a href="#tenant-sites" className={`transition-colors hover:text-white ${focusRing}`}>Tenants</a><a href="#request-trail" className={`transition-colors hover:text-white ${focusRing}`}>How it works</a></nav><div className="flex items-center gap-2"><Link href={PUBLIC_DEMO_PATH} className={`hidden px-3 py-2 text-sm font-medium text-slate-200 hover:text-white sm:inline-flex ${focusRing}`}>See a tenant site</Link><Link href={ADMIN_DEMO_PATH} className={`kfh-cta inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-slate-950 hover:bg-slate-100 ${focusRing}`}>Open admin demo <ArrowUpRight className="h-4 w-4" /></Link></div></div></header>
+    <section className="overflow-hidden text-white" style={{ backgroundColor: "var(--kinflo-contrast-background)" }} data-testid="kinflo-home-hero" onPointerMove={handleHeroPointer} onPointerLeave={resetHeroPointer}><div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-12 px-5 pb-16 pt-[8.5rem] sm:px-8 sm:pb-20 sm:pt-[9.5rem] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-16 lg:px-10 lg:pb-24 lg:pt-[10.5rem]"><div className="max-w-2xl"><p className={`${eyebrow} text-sky-300 ${rise}`}>Public sites · CRM · analytics · experiments</p><h1 className={`mt-5 text-4xl font-bold leading-[1.05] tracking-[-0.04em] sm:text-6xl lg:text-[4.5rem] ${rise} motion-safe:delay-100`}>Every relationship has a <span className="text-sky-300">next move.</span></h1><p className={`mt-6 max-w-xl text-lg leading-relaxed text-slate-300 ${rise} motion-safe:delay-200`}>KinFlo gives every organization a public front door, a relationship CRM, and an operating picture that tells the team what to do next.</p><div className={`mt-8 flex flex-wrap gap-3 ${rise} motion-safe:delay-300`}><Link href={ADMIN_DEMO_PATH} style={{ backgroundColor: "var(--kinflo-contrast-accent)", color: "var(--kinflo-contrast-background)" }} className={`kfh-cta inline-flex h-12 items-center gap-2 rounded-lg px-5 text-sm font-bold hover:brightness-110 ${focusRing}`}>Explore the admin demo <ArrowRight className="h-4 w-4" /></Link><a href="#request-trail" className={`kfh-cta inline-flex h-12 items-center gap-2 rounded-lg border border-white/20 px-5 text-sm font-semibold text-white hover:border-white/50 hover:bg-white/5 ${focusRing}`}>See the workflow</a></div><div className={`mt-10 flex flex-wrap gap-x-6 gap-y-3 text-xs text-slate-300 ${rise} motion-safe:delay-500`}><span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Multi-tenant by design</span><span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Analytics you can act on</span><span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-300" aria-hidden="true" /> Follow-up that stays visible</span></div></div><div id="platform-pulse" className="kfh-hero-frame scroll-mt-28"><div ref={tiltRef} className="kfh-tilt relative sm:pb-16"><figure className="relative aspect-[4/5] overflow-hidden border border-white/10 shadow-[0_30px_80px_-38px_rgba(66,45,26,0.58)] sm:aspect-[16/11] lg:aspect-[5/4]" style={{ backgroundColor: "var(--kinflo-contrast-surface)", borderColor: "var(--kinflo-contrast-border)" }} data-testid="kinflo-home-hero-photo"><div className="kfh-hero-photo-drift absolute inset-x-0 -inset-y-[6%]"><img src={heroPhoto} alt="People working together in a shared community workspace." loading="eager" decoding="async" className="kfh-hero-photo-image h-full w-full object-cover" /></div><div className="pointer-events-none absolute inset-0" aria-hidden="true" style={{ background: "linear-gradient(180deg, color-mix(in srgb, var(--kinflo-contrast-background) 12%, transparent) 0%, color-mix(in srgb, var(--kinflo-contrast-background) 22%, transparent) 45%, color-mix(in srgb, var(--kinflo-contrast-background) 82%, transparent) 100%), linear-gradient(90deg, color-mix(in srgb, var(--kinflo-contrast-background) 38%, transparent) 0%, transparent 42%)" }} /></figure><div className="mt-4 sm:absolute sm:bottom-0 sm:left-[-1rem] sm:mt-0 sm:w-[60%] lg:left-[-2.5rem] lg:w-[58%]"><ProductShot shot={productShots.platformOverview} caption="Screenshot of the platform overview. Read-only fixture data; live connections stay behind the activation gate." href={ADMIN_DEMO_PATH} cta="Open this view" dark compact testId="kinflo-home-platform-pulse" /></div></div></div></div></section>
     <section className="border-b border-slate-200 bg-white" aria-label="Platform summary"><MetricStrip /></section>
     <section id="capabilities" className="mx-auto max-w-[1440px] scroll-mt-24 px-5 py-16 sm:px-8 sm:py-24 lg:px-10"><Reveal className="max-w-2xl"><p className={`${eyebrow} text-sky-700`}>The operating layer</p><h2 className="mt-4 text-4xl font-bold leading-[1.05] tracking-[-0.035em] text-slate-950 sm:text-5xl">The work behind the website.</h2><p className="mt-5 text-lg leading-relaxed text-slate-700">A polished public experience is only the beginning. KinFlo connects the front door to the records, signals, and next actions that make the relationship useful.</p></Reveal><Reveal delay={120} className="mt-12 grid border-t border-slate-200 md:grid-cols-2">{featureLanes.map(({ icon: Icon, label, title, body, accent }, index) => <article key={title} className="border-b border-slate-200 py-7 md:px-7 md:py-9 md:odd:border-r md:odd:pl-0 md:even:pr-0"><div className="flex gap-4"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${accent}`}><Icon className="h-5 w-5" /></span><div><p className={`${eyebrow} text-slate-600`}>0{index + 1} · {label}</p><h3 className="mt-2 text-2xl font-bold tracking-tight text-slate-950">{title}</h3><p className="mt-3 max-w-md text-base leading-relaxed text-slate-700">{body}</p></div></div></article>)}</Reveal></section>
     <section id="request-trail" className="scroll-mt-24 border-y border-slate-200 bg-white py-16 sm:py-24"><div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10"><div className="grid gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:items-start"><Reveal className="max-w-md"><p className={`${eyebrow} text-violet-700`}>How it works</p><h2 className="mt-4 text-4xl font-bold leading-[1.05] tracking-[-0.035em] text-slate-950 sm:text-5xl">One clear path from attention to action.</h2><p className="mt-5 text-lg leading-relaxed text-slate-700">The platform keeps the whole journey visible so teams can stop guessing where a relationship went quiet.</p><Link href={ADMIN_DEMO_PATH} className={`mt-7 inline-flex items-center gap-2 text-sm font-bold text-slate-900 underline decoration-sky-500 underline-offset-4 hover:text-sky-700 ${focusRing}`}>Walk the fixture workspace <ArrowRight className="h-4 w-4" /></Link></Reveal><Reveal className="kfh-trace relative"><span className="kfh-trace-line pointer-events-none absolute bottom-11 left-5 top-11 hidden w-px -translate-x-1/2 bg-sky-400/70 sm:block" aria-hidden="true" /><ol className="grid divide-y divide-slate-200 border-y border-slate-200">{[{ icon: PanelTop, label: "Public experience", title: "Meet people where they are", body: "A site or campaign page gives each audience a clear first step." }, { icon: MousePointer2, label: "Relationship record", title: "Capture the context", body: "The inquiry keeps its source, request, tenant, and history attached." }, { icon: BarChart3, label: "Signal and experiment", title: "Learn what moves", body: "Analytics and A/B tests show which message earns the next step." }, { icon: ListChecks, label: "Owned follow-up", title: "Keep momentum", body: "An owner, a due date, and a next action make the relationship operational." }].map(({ icon: Icon, label, title, body }, index) => <li key={title} className="kfh-step grid gap-4 py-6 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,2fr)] sm:items-center sm:gap-6" style={{ "--step": index } as CSSProperties}><span className="relative flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700"><Icon className="h-5 w-5" /></span><div><p className={`${eyebrow} text-slate-600`}>0{index + 1} · {label}</p><h3 className="mt-1 text-xl font-bold tracking-tight text-slate-950">{title}</h3></div><p className="text-sm leading-relaxed text-slate-700">{body}</p></li>)}</ol></Reveal></div></div></section>
